@@ -166,6 +166,7 @@ acpi_evaluate_object(acpi_handle handle,
 		     struct acpi_buffer *return_buffer)
 {
 	acpi_status status;
+	u8 free_buffer_on_error = FALSE;
 	struct acpi_evaluate_info *info;
 	acpi_size buffer_space_needed;
 	u32 i;
@@ -395,6 +396,10 @@ acpi_evaluate_object(acpi_handle handle,
 					 &buffer_space_needed);
 	if (ACPI_SUCCESS(status)) {
 
+		if (return_buffer->length == ACPI_ALLOCATE_BUFFER) {
+			free_buffer_on_error = TRUE;
+		}
+
 		/* Validate/Allocate/Clear caller buffer */
 
 		status = acpi_ut_initialize_buffer(return_buffer,
@@ -414,6 +419,15 @@ acpi_evaluate_object(acpi_handle handle,
 			status =
 			    acpi_ut_copy_iobject_to_eobject(info->return_object,
 							    return_buffer);
+			if (ACPI_FAILURE(status) && free_buffer_on_error) {
+				/*
+				 * Free a buffer created via ACPI_ALLOCATE_BUFFER.
+				 * Note: See the analogous comment in
+				 * acpi_evaluate_object_typed.
+				 */
+				acpi_os_free(return_buffer->pointer);
+				return_buffer->pointer = NULL;
+			}
 		}
 	}
 
