@@ -566,15 +566,13 @@ static void acpi_free_power_resources_lists(struct acpi_device *device)
 {
 	int i;
 
-	if (device->wakeup.flags.valid)
-		acpi_power_resources_list_free(&device->wakeup.resources);
-
-	if (!device->power.flags.power_resources)
-		return;
+	acpi_power_resources_list_free(&device->wakeup.resources);
 
 	for (i = ACPI_STATE_D0; i <= ACPI_STATE_D3_HOT; i++) {
 		struct acpi_device_power_state *ps = &device->power.states[i];
-		acpi_power_resources_list_free(&ps->resources);
+
+		if (ps->flags.valid)
+			acpi_power_resources_list_free(&ps->resources);
 	}
 }
 
@@ -1001,9 +999,6 @@ static int acpi_bus_extract_wakeup_device_power_package(struct acpi_device *dev)
 	acpi_status status;
 	int err = -ENODATA;
 
-	INIT_LIST_HEAD(&wakeup->resources);
-
-	/* _PRW */
 	status = acpi_evaluate_object(handle, "_PRW", NULL, &buffer);
 	if (ACPI_FAILURE(status)) {
 		acpi_handle_info(handle, "_PRW evaluation failed: %s\n",
@@ -1097,6 +1092,8 @@ static bool acpi_wakeup_gpe_init(struct acpi_device *device)
 static void acpi_bus_get_wakeup_device_flags(struct acpi_device *device)
 {
 	int err;
+
+	INIT_LIST_HEAD(&device->wakeup.resources);
 
 	/* Presence of _PRW indicates wake capable */
 	if (!acpi_has_method(device->handle, "_PRW"))
