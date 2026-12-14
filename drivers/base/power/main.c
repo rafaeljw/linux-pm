@@ -2179,13 +2179,14 @@ static bool device_prepare_smart_suspend(struct device *dev)
 
 	/*
 	 * The "smart suspend" feature is enabled for devices whose drivers ask
-	 * for it and for devices without PM callbacks.
+	 * for it and for devices without any PM callbacks (including runtime PM
+	 * callbacks).
 	 *
 	 * However, if "smart suspend" is not enabled for the device's parent
 	 * or any of its suppliers that take runtime PM into account, it cannot
 	 * be enabled for the device either.
 	 */
-	if (!dev->power.no_pm_callbacks &&
+	if (!dev->power.no_any_callbacks &&
 	    !dev_pm_test_driver_flags(dev, DPM_FLAG_SMART_SUSPEND))
 		return false;
 
@@ -2459,6 +2460,8 @@ void device_pm_check_callbacks(struct device *dev)
 		(!dev->pm_domain || pm_ops_is_empty(&dev->pm_domain->ops)) &&
 		(!dev->driver || (pm_ops_is_empty(dev->driver->pm) &&
 		 !dev->driver->suspend && !dev->driver->resume));
+	dev->power.no_any_callbacks = dev->power.no_pm_callbacks &&
+					!pm_runtime_has_callbacks(dev);
 	spin_unlock_irqrestore(&dev->power.lock, flags);
 }
 

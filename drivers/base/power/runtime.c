@@ -2139,4 +2139,10 @@ bool pm_runtime_need_not_resume(struct device *dev)
 		 dev->power.ignore_children);
 }
 
+bool pm_runtime_has_callbacks(struct device *dev)
+{
+	return RPM_GET_CALLBACK(dev, runtime_resume) ||
+		RPM_GET_CALLBACK(dev, runtime_suspend);
+}
+
 #endif /* CONFIG_PM_SLEEP */

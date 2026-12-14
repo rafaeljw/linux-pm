@@ -688,7 +688,8 @@ struct pm_subsys_data {
  * @work_in_progress: Asynchronous PM operation in progress.
  * @wakeup_path: Device is in the wakeup path or can wake the system up.
  * @syscore: Device participates in syscore power management operations.
- * @no_pm_callbacks: Device has no PM callbacks; handled by parent or subsystem.
+ * @no_pm_callbacks: Device has no system-wide PM callbacks.
+ * @no_any_callbacks: Device has no system-wide or runtime PM callbacks at all.
  * @smart_suspend: Driver requested smart-suspend behavior.
  * @must_resume: Device must be resumed during system resume.
  * @may_skip_resume: Set by subsystems to indicate driver resume callbacks may
@@ -778,6 +779,7 @@ struct dev_pm_info {
 	bool			wakeup_path:1;
 	bool			syscore:1;
 	bool			no_pm_callbacks:1;	/* Owned by the PM core */
+	bool			no_any_callbacks:1;	/* Owned by the PM core */
 	bool			smart_suspend:1;	/* Owned by the PM core */
 	bool			must_resume:1;		/* Owned by the PM core */
 	bool			may_skip_resume:1;	/* Set by subsystems */
