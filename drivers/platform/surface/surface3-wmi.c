@@ -43,6 +43,7 @@ static const struct dmi_system_id surface3_dmi_table[] = {
 
 struct surface3_wmi {
 	struct acpi_device *touchscreen_adev;
+	struct device *pnp0c0d_dev;
 	struct acpi_device *pnp0c0d_adev;
 	struct acpi_hotplug_context hp;
 	struct input_dev *input;
@@ -145,6 +146,8 @@ static int s3_wmi_check_platform_device(struct device *dev, void *data)
 
 	/* check for LID ACPI switch */
 	if (!strcmp(ACPI_BUTTON_HID_LID, acpi_device_hid(adev))) {
+		get_device(dev);
+		s3_wmi.pnp0c0d_dev = dev;
 		s3_wmi.pnp0c0d_adev = adev;
 		return 0;
 	}
@@ -193,6 +196,14 @@ static int s3_wmi_create_and_register_input(struct platform_device *pdev)
 	return 0;
 }
 
+static void s3_wmi_restore_pnp0c0d_lid_device(void)
+{
+	if (s3_wmi.pnp0c0d_adev) {
+		acpi_create_platform_device(s3_wmi.pnp0c0d_adev, NULL);
+		s3_wmi.pnp0c0d_adev = NULL;
+	}
+}
+
 static int __init s3_wmi_probe(struct platform_device *pdev)
 {
 	int error;
@@ -205,10 +216,18 @@ static int __init s3_wmi_probe(struct platform_device *pdev)
 	bus_for_each_dev(&platform_bus_type, NULL, NULL,
 			 s3_wmi_check_platform_device);
 
-	if (!s3_wmi.touchscreen_adev)
+	if (!s3_wmi.touchscreen_adev) {
+		put_device(s3_wmi.pnp0c0d_dev);
+		s3_wmi.pnp0c0d_dev = NULL;
 		return -ENODEV;
+	}
 
-	acpi_bus_trim(s3_wmi.pnp0c0d_adev);
+	if (s3_wmi.pnp0c0d_dev) {
+		/* drop the generic PNP0C0D LID platform device */
+		platform_device_unregister(to_platform_device(s3_wmi.pnp0c0d_dev));
+		put_device(s3_wmi.pnp0c0d_dev);
+		s3_wmi.pnp0c0d_dev = NULL;
+	}
 
 	error = s3_wmi_create_and_register_input(pdev);
 	if (error)
@@ -222,7 +241,7 @@ static int __init s3_wmi_probe(struct platform_device *pdev)
 	return 0;
 
  restore_acpi_lid:
-	acpi_bus_scan(s3_wmi.pnp0c0d_adev->handle);
+	s3_wmi_restore_pnp0c0d_lid_device();
 	return error;
 }
 
@@ -231,8 +250,7 @@ static void s3_wmi_remove(struct platform_device *device)
 	/* remove the hotplug context from the acpi device */
 	s3_wmi.touchscreen_adev->hp = NULL;
 
-	/* reinstall the actual PNPC0C0D LID default handle */
-	acpi_bus_scan(s3_wmi.pnp0c0d_adev->handle);
+	s3_wmi_restore_pnp0c0d_lid_device();
 }
 
 static int __maybe_unused s3_wmi_resume(struct device *dev)
