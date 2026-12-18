@@ -7,6 +7,7 @@
 
 #include <linux/async.h>
 #include <linux/auxiliary_bus.h>
+#include <linux/delay.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
@@ -58,6 +59,16 @@ void acpi_scan_lock_acquire(void)
 	mutex_lock(&acpi_scan_lock);
 }
 EXPORT_SYMBOL_GPL(acpi_scan_lock_acquire);
+
+int acpi_scan_lock_acquire_sysfs(void)
+{
+	if (mutex_trylock(&acpi_scan_lock))
+		return 0;
+
+	/* Avoid busy looping (5 ms of sleep should do). */
+	msleep(5);
+	return restart_syscall();
+}
 
 void acpi_scan_lock_release(void)
 {

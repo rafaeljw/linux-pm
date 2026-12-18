@@ -982,19 +982,32 @@ void acpiphp_remove_slots(struct pci_bus *bus)
  */
 int acpiphp_enable_slot(struct acpiphp_slot *slot)
 {
+	int ret;
+
+	/*
+	 * Ensure proper synchronization with ACPI device enumeration and
+	 * hotplug, but avoid deadlocking with acpiphp_unregister_hotplug_slot()
+	 * invoked via acpi_device_hotplug() and acpi_pci_root_remove().
+	 */
+	ret = acpi_scan_lock_acquire_sysfs();
+	if (ret)
+		return ret;
+
 	pci_lock_rescan_remove();
 
 	if (slot->flags & SLOT_IS_GOING_AWAY) {
-		pci_unlock_rescan_remove();
-		return -ENODEV;
+		ret = -ENODEV;
+		goto unlock;
 	}
 
 	/* configure all functions */
 	if (!(slot->flags & SLOT_ENABLED))
 		enable_slot(slot, false);
 
+unlock:
 	pci_unlock_rescan_remove();
-	return 0;
+	acpi_scan_lock_release();
+	return ret;
 }
 
 /**

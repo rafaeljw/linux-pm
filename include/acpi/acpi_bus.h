@@ -639,6 +639,7 @@ static inline bool acpi_bus_can_wakeup(acpi_handle handle) { return false; }
 #endif
 
 void acpi_scan_lock_acquire(void);
+int acpi_scan_lock_acquire_sysfs(void);
 void acpi_scan_lock_release(void);
 void acpi_lock_hp_context(void);
 void acpi_unlock_hp_context(void);
